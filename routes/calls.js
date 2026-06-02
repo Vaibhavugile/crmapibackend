@@ -58,7 +58,17 @@ router.get(
         parseInt(
           req.query.days || "2"
         );
+        const page =
+  parseInt(
+    req.query.page || "1"
+  );
 
+const limit =
+  parseInt(
+    req.query.limit || "20"
+  );
+const status =
+  req.query.status || "all";
       // =========================
       // DATE RANGE
       // =========================
@@ -363,27 +373,165 @@ router.get(
           )
         );
 
-      // =========================
-      // RESPONSE
-      // =========================
+        // =========================
+// STATUS FILTER
+// =========================
 
-      return res.json({
+let filteredCalls =
+  enrichedCalls;
 
-        success: true,
+if (status === "answered") {
 
-        business:
-          req.business.name,
+  filteredCalls =
+    enrichedCalls.filter(
+      call =>
+        call.direction === "inbound" &&
+        Number(
+          call.durationInSeconds || 0
+        ) > 0
+    );
+}
 
-        tenantId,
+if (status === "missed") {
 
-        days,
+  filteredCalls =
+    enrichedCalls.filter(
+      call =>
+        call.direction === "inbound" &&
+        Number(
+          call.durationInSeconds || 0
+        ) <= 0
+    );
+}
 
-        count:
-          enrichedCalls.length,
+if (status === "connected") {
 
-        calls:
-          enrichedCalls
-      });
+  filteredCalls =
+    enrichedCalls.filter(
+      call =>
+        call.direction === "outbound" &&
+        Number(
+          call.durationInSeconds || 0
+        ) > 0
+    );
+}
+
+if (status === "rejected") {
+
+  filteredCalls =
+    enrichedCalls.filter(
+      call =>
+        call.direction === "outbound" &&
+        Number(
+          call.durationInSeconds || 0
+        ) <= 0
+    );
+}
+const answeredCount =
+  enrichedCalls.filter(
+    call =>
+      call.direction === "inbound" &&
+      Number(
+        call.durationInSeconds || 0
+      ) > 0
+  ).length;
+
+const missedCount =
+  enrichedCalls.filter(
+    call =>
+      call.direction === "inbound" &&
+      Number(
+        call.durationInSeconds || 0
+      ) <= 0
+  ).length;
+
+const connectedCount =
+  enrichedCalls.filter(
+    call =>
+      call.direction === "outbound" &&
+      Number(
+        call.durationInSeconds || 0
+      ) > 0
+  ).length;
+
+const rejectedCount =
+  enrichedCalls.filter(
+    call =>
+      call.direction === "outbound" &&
+      Number(
+        call.durationInSeconds || 0
+      ) <= 0
+  ).length;
+        // =========================
+// PAGINATION
+// =========================
+
+const totalCount =
+  filteredCalls.length;
+
+const totalPages =
+  Math.ceil(
+    totalCount / limit
+  );
+
+const startIndex =
+  (page - 1) * limit;
+
+const endIndex =
+  startIndex + limit;
+
+const paginatedCalls =
+  filteredCalls.slice(
+    startIndex,
+    endIndex
+  );
+
+        // =========================
+         // RESPONSE
+        // =========================
+
+  return res.json({
+
+  success: true,
+
+  business:
+    req.business.name,
+
+  tenantId,
+
+  days,
+
+  page,
+
+  limit,
+
+  totalPages,
+
+  // ALL CALLS IN DATE RANGE
+
+  count:
+    enrichedCalls.length,
+
+  // STATS
+
+  answeredCount,
+
+  missedCount,
+
+  rejectedCount,
+
+  connectedCount,
+
+  // CURRENT FILTER COUNT
+
+  filteredCount:
+    totalCount,
+
+  // PAGINATED DATA
+
+  calls:
+    paginatedCalls
+});
 
     } catch (e) {
 
